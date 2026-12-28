@@ -1,0 +1,275 @@
+<style>
+	li.message-container[data-jz] {
+		position: relative;
+		box-sizing: border-box;
+		min-height: 2.5em;
+		margin: 0 0 0.35em;
+		padding: 0.4em 0.7em 0.4em 3.1em;
+		font-size: 0.85em; /* Of the text size chosen in the gear. */
+		border: 1px solid rgb(var(--c) / 0.3);
+		border-radius: 0.55em;
+		line-height: 1.35;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		color: #f4f4f5;
+		text-shadow: none;
+		/* The colour stays apart from the image: the app changes it to point at a replied message. */
+		background-color: #0c0c10;
+		background-image: linear-gradient(90deg, rgb(var(--c) / 0.3), rgb(var(--c) / 0.07) 45%, transparent 70%);
+		--timestamp-width: 0px;
+	}
+
+	/* Subscribers and events (follow, sub, raid...) also glow from the other side. */
+	li.message-container.jz-glow {
+		background-image: linear-gradient(270deg, rgb(var(--c) / 0.38), transparent 45%), linear-gradient(90deg, rgb(var(--c) / 0.3), rgb(var(--c) / 0.07) 45%, transparent 70%);
+	}
+
+	li.message-container[data-jz='CASTERLABS_SYSTEM'] {
+		min-height: 0;
+		padding-left: 1em;
+		background-color: #2b2b30;
+		background-image: none;
+	}
+
+	li.message-container[data-jz='CASTERLABS_SYSTEM'] > .jz-avatar {
+		display: none;
+	}
+
+	/* The coloured bar. */
+	li.message-container[data-jz]::before {
+		content: '';
+		position: absolute;
+		top: 0.3em;
+		bottom: 0.3em;
+		left: 0.3em;
+		width: 0.2em;
+		border-radius: 1em;
+		background: rgb(var(--c));
+	}
+
+	li.message-container > .jz-avatar {
+		position: absolute;
+		top: 0.45em;
+		left: 0.85em;
+		width: 1.6em;
+		height: 1.6em;
+		line-height: 1.6em;
+	}
+
+	.jz-avatar > icon {
+		position: absolute;
+		right: -0.3em;
+		bottom: -0.2em;
+		width: 0.8em;
+		height: 0.8em;
+		line-height: 1;
+		color: var(--n);
+		filter: drop-shadow(0 0 0.1em #000) drop-shadow(0 0 0.1em #000);
+	}
+
+	li[data-jz] > .message-content {
+		display: block;
+		width: auto;
+	}
+
+	/* Follows, raids and the like are one line, in the middle of the picture. */
+	li.jz-event > .message-content {
+		padding-top: 0.15em;
+	}
+
+	li[data-jz] > .message-timestamp {
+		float: right;
+		width: auto;
+		margin-left: 0.8em;
+		padding: 0;
+		font-size: 0.75em;
+		line-height: 1.9;
+		font-weight: 500;
+		opacity: 0.6;
+		transform: none;
+	}
+
+	/* The platform is already over the picture. */
+	li.message-container[data-jz] .message-content .user-platform {
+		display: none !important;
+	}
+
+	/* The app's platform colours are too dark for this background. */
+	li[data-jz] b {
+		--platform-color: var(--n) !important;
+	}
+
+	/* Chat messages: the name on the first line, the text below it. */
+	li[data-jz] .transition.inline-block {
+		display: block;
+	}
+
+	li[data-jz] .transition > b + span,
+	li[data-jz] .transition > i > b + span {
+		display: none;
+	}
+
+	li[data-jz] .richmessage-message {
+		display: block;
+	}
+
+	/* What was sent: the picture, the name and the value. */
+	.jz-gift {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.2em 0.5em;
+		margin-top: 0.2em;
+	}
+
+	.jz-gift img {
+		height: 2.4em;
+		max-width: 6em;
+		object-fit: contain;
+	}
+
+	.jz-gift img.sticker {
+		height: 4em;
+	}
+
+	.jz-gift .value {
+		padding: 0 0.55em;
+		border: 1px solid rgb(var(--c) / 0.5);
+		border-radius: 1em;
+		font-weight: 700;
+		color: var(--n);
+		background: rgb(var(--c) / 0.25);
+	}
+
+	/* Joining and leaving: one thin line. */
+	li.viewer-joinleave[data-jz] {
+		min-height: 0;
+		padding: 0.15em 0.7em 0.15em 1em;
+		font-size: 0.75em;
+		opacity: 0.75;
+	}
+
+	li.viewer-joinleave > .jz-avatar {
+		display: none;
+	}
+
+	li.viewer-joinleave > .message-content {
+		padding-top: 0;
+	}
+</style>
+<script>
+	(() => {
+		const UTC_OFFSET = __UTC_OFFSET__; // Minutes, filled in by the plugin.
+		const MAX_EVENTS = 400; // How many the chat page keeps.
+		const shown = [];
+		let current; // The event the page is working on.
+		let ofUser = []; // Events about to be listed in the window of a user.
+
+		const userOf = (e) => e.sender || e.follower || e.subscriber || e.host || e.viewer;
+
+		const UNITS = { TIKTOK_COINS: 'coins', TWITCH_BITS: 'Bits', KICK_KICKS: 'Kicks' };
+
+		function money(amount, currency) {
+			const number = amount.toLocaleString(undefined, { maximumFractionDigits: 2 });
+			if (UNITS[currency]) return `${number} ${UNITS[currency]}`;
+			try {
+				// The browser of the app may not be in Portuguese, and would write R$20.00.
+				return amount.toLocaleString(currency == 'BRL' ? 'pt-BR' : undefined, { style: 'currency', currency });
+			} catch (e) {
+				return number; // Another platform's own currency.
+			}
+		}
+
+		function gift(donation, html) {
+			const count = donation.count || 1;
+			const row = document.createElement('div');
+			row.className = 'jz-gift';
+
+			if (donation.image && !html?.replaceAll('&amp;', '&').includes(donation.image)) {
+				const img = document.createElement('img');
+				img.alt = '';
+				img.classList.toggle('sticker', donation.type == 'YOUTUBE_SUPER_STICKER');
+				img.onerror = () => img.remove();
+				img.src = donation.image;
+				row.append(img);
+			}
+
+			// The name of a TikTok gift matters; in the others it only repeats what the value says.
+			if (donation.type == 'TIKTOK_COINS' && donation.name) {
+				row.append(count > 1 ? `${donation.name} x${count}` : donation.name);
+			}
+
+			// The amount is the price of one.
+			const value = document.createElement('span');
+			value.className = 'value';
+			value.textContent = money(donation.amount * count, donation.currency);
+			row.append(value);
+			return row;
+		}
+
+		function decorate(li, event) {
+			const user = userOf(event);
+			const system = event.event_type == 'PLATFORM_MESSAGE';
+			const platform = system ? 'CASTERLABS_SYSTEM' : event.streamer?.platform || user?.platform || 'CASTERLABS_SYSTEM';
+			li.dataset.jz = platform;
+			li.classList.toggle('jz-glow', !system && (li.matches('.highlighted, .activity-event') || !!user?.roles?.includes('SUBSCRIBER')));
+
+			li.classList.toggle('jz-event', !system && event.event_type != 'RICH_MESSAGE');
+
+			const avatar = document.createElement('span');
+			avatar.className = 'jz-avatar';
+			avatar.textContent = Array.from(user?.displayname || 'C')[0].toUpperCase();
+			if (user?.image_link) {
+				const img = document.createElement('img');
+				img.alt = '';
+				img.onerror = () => img.remove(); // Leaves the letter.
+				img.src = user.image_link;
+				avatar.append(img);
+			}
+			if (platform != 'CASTERLABS_SYSTEM') {
+				const icon = document.createElement('icon'); // The app fills it in.
+				icon.dataset.icon = `service/${platform.toLowerCase()}`;
+				avatar.append(icon);
+			}
+			li.prepend(avatar);
+
+			for (const donation of event.donations || []) li.querySelector('.message-content').append(gift(donation, event.html));
+
+			// The browser inside the app can have outdated time zone rules, so use the offset of the computer.
+			const time = new Date((Date.parse(event.timestamp) || Date.now()) + UTC_OFFSET * 60000);
+			li.querySelector('.message-timestamp').textContent = time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+		}
+
+		// The page does not say which event made a message, but it logs each event right before adding it.
+		const log = console.log;
+		console.log = function (...args) {
+			if (args[1] == 'Processing event:') current = args[2];
+			else log.apply(console, args);
+		};
+
+		// The window of a user lists their events again, without logging them.
+		document.addEventListener(
+			'click',
+			(e) => {
+				const id = e.target.getAttribute?.('data-user-modal-for');
+				if (id) ofUser = shown.filter((event) => userOf(event)?.UPID == id);
+			},
+			true
+		);
+
+		const appendChild = Node.prototype.appendChild;
+		HTMLUListElement.prototype.appendChild = function (child) {
+			if (child.classList?.contains('message-container')) {
+				const inWindow = this.id == 'user-modal-list-element';
+				const event = (inWindow && ofUser.shift()) || current;
+				try {
+					if (event) decorate(child, event);
+				} catch (e) {
+					console.error('[Jz Dashboard]', e); // Shown without the theme.
+				}
+				if (event && !inWindow && shown.push(event) > MAX_EVENTS) shown.shift();
+			}
+			return appendChild.call(this, child);
+		};
+	})();
+</script>

@@ -39,6 +39,7 @@ public class SuperChat extends Widget {
                         .addItem(new WidgetSettingsFontBuilder().withId("font").withName("Font").withDefaultValue("Poppins").build())
                         .addItem(new WidgetSettingsRangeBuilder().withId("font_size").withName("Font Size").withDefaultValue(28).withStep(1).withMin(10).withMax(64).build())
                         .addItem(new WidgetSettingsColorBuilder().withId("text_color").withName("Text Color").withDefaultValue("#ffffff").build())
+                        .addItem(new WidgetSettingsDropdownBuilder().withId("vertical_align").withName("Vertical Position").withDefaultValue("Center").withOptionsList("Top", "Center", "Bottom").build())
                 )
         );
     }

@@ -62,7 +62,7 @@ Each Super Chat is a card with the viewer's picture (or first letter), name, amo
 - Each one stays for **Duration** seconds (10 at first) and the next ones wait in line. Refreshing OBS empties the line.
 - Messages removed by a moderator disappear. Long messages shrink to fit.
 
-The duration, font, font size and text colour can be changed in the settings.
+The duration, font, font size, text colour and **Vertical Position** (top, center or bottom of the widget) can be changed in the settings.
 
 ## Testing
 

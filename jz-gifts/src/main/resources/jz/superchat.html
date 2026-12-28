@@ -35,6 +35,7 @@
 <script>
 const TYPES = ["YOUTUBE_SUPER_CHAT", "YOUTUBE_SUPER_STICKER"];
 const FADE = 400;
+const POSITIONS = { Top: "flex-start", Center: "center", Bottom: "flex-end" };
 
 // [background, text], from the lowest amount to the highest.
 const TIERS = [
@@ -166,6 +167,7 @@ function test() {
 function style() {
 	setFont(Widget.getSetting("style.font"));
 	document.body.style.color = Widget.getSetting("style.text_color") ?? "#ffffff";
+	$stage.style.justifyContent = POSITIONS[Widget.getSetting("style.vertical_align")] ?? "center";
 	fit();
 }
 

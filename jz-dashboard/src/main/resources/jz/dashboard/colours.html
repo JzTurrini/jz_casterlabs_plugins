@@ -1,0 +1,37 @@
+<style>
+	/* --c: box colour (R G B), --n: name colour. Shared by the three docks. */
+	[data-jz] { --c: 139 124 255; --n: #c3baff; }
+	[data-jz='TWITCH'] { --c: 145 70 255; --n: #c39bff; }
+	[data-jz='KICK'] { --c: 83 252 24; --n: #93ff6b; }
+	[data-jz='YOUTUBE'] { --c: 255 40 40; --n: #ff8a8a; }
+	[data-jz='TIKTOK'] { --c: 255 80 175; --n: #ff9bd5; }
+	[data-jz='LOCO'] { --c: 255 138 40; --n: #ffb67a; }
+	[data-jz='RUMBLE'] { --c: 133 199 66; --n: #b9e283; }
+	[data-jz='X'] { --c: 225 228 232; --n: #f3f4f6; }
+	[data-jz='TROVO'] { --c: 25 214 155; --n: #7cf0cd; }
+	[data-jz='DLIVE'] { --c: 255 211 0; --n: #ffe66b; }
+	/* Casterlabs' own messages. */
+	[data-jz='CASTERLABS_SYSTEM'] { --c: 113 113 122; --n: #d4d4d8; }
+
+	.jz-avatar {
+		position: relative;
+		flex: none;
+		width: 2em;
+		height: 2em;
+		border-radius: 50%;
+		line-height: 2em;
+		text-align: center;
+		font-weight: 700;
+		color: #fff;
+		background: linear-gradient(rgb(0 0 0 / 0.25), rgb(0 0 0 / 0.55)), rgb(var(--c));
+	}
+
+	.jz-avatar img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		border-radius: 50%;
+		object-fit: cover;
+	}
+</style>

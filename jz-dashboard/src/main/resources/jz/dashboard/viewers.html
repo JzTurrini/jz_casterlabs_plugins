@@ -1,0 +1,200 @@
+<style>
+	/* The app leaves a wide margin around this page. */
+	#main {
+		padding: 0.25rem !important;
+	}
+
+	#jz-viewers {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6em;
+		font-size: 0.85em; /* Same as the cards of the chat. */
+	}
+
+	#jz-viewers .total {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0.3em;
+		padding: 0 0.6em;
+		font-weight: 600;
+	}
+
+	#jz-viewers .total icon {
+		width: 1.1em;
+		height: 1.1em;
+	}
+
+	#jz-viewers .platform {
+		position: relative;
+		padding: 0.5em 0.6em 0.5em 1em;
+		border: 1px solid rgb(var(--c) / 0.3);
+		border-radius: 0.55em;
+		color: #f4f4f5;
+		background: linear-gradient(90deg, rgb(var(--c) / 0.3), rgb(var(--c) / 0.07) 45%, transparent 70%), #0c0c10;
+	}
+
+	#jz-viewers .platform::before {
+		content: '';
+		position: absolute;
+		top: 0.3em;
+		bottom: 0.3em;
+		left: 0.3em;
+		width: 0.2em;
+		border-radius: 1em;
+		background: rgb(var(--c));
+	}
+
+	#jz-viewers header {
+		display: flex;
+		align-items: center;
+		gap: 0.4em;
+		font-weight: 700;
+		color: var(--n);
+	}
+
+	#jz-viewers header icon {
+		width: 1.2em;
+		height: 1.2em;
+	}
+
+	#jz-viewers header .count {
+		margin-left: auto;
+		font-variant-numeric: tabular-nums;
+	}
+
+	#jz-viewers ul {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(11em, 100%), 1fr));
+		gap: 0.3em;
+		margin-top: 0.45em;
+	}
+
+	#jz-viewers li {
+		display: flex;
+		align-items: center;
+		gap: 0.45em;
+		min-width: 0;
+		padding: 0.25em 0.5em 0.25em 0.25em;
+		border-radius: 2em;
+		background: rgb(var(--c) / 0.14);
+		/* Big lives have long lists. */
+		content-visibility: auto;
+		contain-intrinsic-height: 2.1em;
+	}
+
+	#jz-viewers li .jz-avatar {
+		font-size: 0.8em;
+	}
+
+	#jz-viewers li .name {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	#jz-viewers .empty {
+		margin-top: 0.3em;
+		font-size: 0.85em;
+		opacity: 0.65;
+	}
+</style>
+<script>
+	(() => {
+		const NAMES = { TWITCH: 'Twitch', KICK: 'Kick', YOUTUBE: 'YouTube', TIKTOK: 'TikTok', X: 'X', RUMBLE: 'Rumble', LOCO: 'Loco', TROVO: 'Trovo', DLIVE: 'DLive' };
+		const NOT_PLATFORMS = ['CASTERLABS_SYSTEM', 'CUSTOM_INTEGRATION', 'FOURTHWALL'];
+		let box;
+		let drawn;
+
+		function make(tag, className, ...children) {
+			const element = document.createElement(tag);
+			element.className = className;
+			element.append(...children);
+			return element;
+		}
+
+		function icon(name) {
+			const element = document.createElement('icon'); // The app fills it in.
+			element.dataset.icon = name;
+			return element;
+		}
+
+		function viewer(user) {
+			const avatar = make('span', 'jz-avatar', Array.from(user.displayname || '?')[0].toUpperCase());
+			if (user.image_link) {
+				const img = document.createElement('img');
+				img.alt = '';
+				img.loading = 'lazy';
+				img.onerror = () => img.remove(); // Leaves the letter.
+				img.src = user.image_link;
+				avatar.append(img);
+			}
+			const li = make('li', '', avatar, make('span', 'name', user.displayname));
+			li.title = user.displayname;
+			return li;
+		}
+
+		function state() {
+			const viewers = Koi.viewers || {};
+			const count = Koi.viewerCounts || {};
+			const order = Object.keys(NAMES);
+			const place = (p) => (order.includes(p) ? order.indexOf(p) : order.length);
+
+			return [...new Set([...Object.keys(Koi.userStates || {}), ...Object.keys(viewers), ...Object.keys(count)])]
+				.filter((p) => !NOT_PLATFORMS.includes(p))
+				.sort((a, b) => place(a) - place(b))
+				.map((platform) => ({
+					platform,
+					count: count[platform],
+					viewers: [...(viewers[platform] || [])].sort((a, b) => a.displayname.localeCompare(b.displayname))
+				}));
+		}
+
+		function draw() {
+			if (!box) return;
+			const platforms = state();
+
+			// The app announces every change of anything, so only draw when the viewers changed.
+			const key = JSON.stringify(platforms.map((p) => [p.platform, p.count, p.viewers.map((v) => [v.displayname, v.image_link])]));
+			if (key == drawn) return;
+			drawn = key;
+
+			const total = platforms.reduce((sum, p) => sum + Math.max(0, p.count || 0), 0);
+			box.replaceChildren(
+				make('div', 'total', icon('icon/eye'), total.toLocaleString()),
+				...platforms.map(({ platform, count, viewers }) => {
+					const header = make('header', '', icon(`service/${platform.toLowerCase()}`), NAMES[platform] || platform, make('span', 'count', count >= 0 ? count.toLocaleString() : '–'));
+					const list = viewers.length ? make('ul', '', ...viewers.map(viewer)) : make('div', 'empty', 'No names received');
+					const block = make('section', 'platform', header, list);
+					block.dataset.jz = platform;
+					return block;
+				})
+			);
+		}
+
+		function copy(e) {
+			e.preventDefault();
+			e.stopPropagation(); // The page would copy its own list.
+			const lines = state().flatMap((p) => p.viewers.map((v) => `${v.displayname} (${NAMES[p.platform] || p.platform})`));
+			if (lines.length) Widget.emit('copyText', lines.join('\n'));
+		}
+
+		// The app adds these globals, and the page its list, a moment after the page starts.
+		const wait = setInterval(() => {
+			const list = document.querySelector('#css-intermediate .overflow-y-auto > ul');
+			if (!window.Koi || !window.Widget || !list) return;
+			clearInterval(wait);
+
+			// Hidden and not removed, because the page keeps updating it.
+			for (const child of list.parentElement.children) child.style.display = 'none';
+			box = make('div', '');
+			box.id = 'jz-viewers';
+			box.addEventListener('contextmenu', copy);
+			box.addEventListener('dblclick', copy);
+			list.parentElement.append(box);
+
+			Koi.on('koi_statics', draw); // Sent on every change.
+			draw();
+		}, 20);
+	})();
+</script>

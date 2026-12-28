@@ -16,6 +16,7 @@ import co.casterlabs.caffeinated.pluginsdk.widgets.WidgetDetails;
 import co.casterlabs.caffeinated.pluginsdk.widgets.WidgetInstance;
 import co.casterlabs.caffeinated.pluginsdk.widgets.WidgetInstanceMode;
 import co.casterlabs.caffeinated.pluginsdk.widgets.WidgetType;
+import co.casterlabs.commons.async.AsyncTask;
 import co.casterlabs.commons.functional.tuples.Pair;
 import co.casterlabs.rakurai.json.element.JsonElement;
 import co.casterlabs.rakurai.json.element.JsonObject;
@@ -31,6 +32,26 @@ public class JzDashboard extends CaffeinatedPlugin {
         this.addDock("chat", "Jz Chat", "chat-bubble-left", "/popout/chat");
         this.addDock("viewers", "Jz Viewers List", "users", "/popout/viewers");
         this.addDock("activity", "Jz Activity Feed", "list-bullet", "/popout/activity-feed");
+
+        AsyncTask.create(this::refreshDashboard);
+    }
+
+    /** The app may have opened the Dashboard before this plugin was loaded, see ready.js. */
+    private void refreshDashboard() {
+        try {
+            // The app only answers the docks of a plugin after its onInit.
+            for (int i = 0; !Caffeinated.getInstance().getPlugins().isPluginPresent(this.getId()); i++) {
+                if (i == 500) return; // 10 seconds, so the app failed to load it.
+                Thread.sleep(20);
+            }
+
+            // By reflection, because the class of the bridge is not in Caffeinated.jar.
+            Object app = Caffeinated.getInstance();
+            Object bridge = app.getClass().getMethod("getAppBridge").invoke(app);
+            bridge.getClass().getMethod("eval", String.class).invoke(bridge, read("ready.js"));
+        } catch (Exception e) {
+            this.getLogger().exception(e); // The docks still work, after opening the Dashboard again.
+        }
     }
 
     private void addDock(String id, String name, String icon, String page) {

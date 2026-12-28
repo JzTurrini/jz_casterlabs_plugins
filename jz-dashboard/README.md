@@ -19,6 +19,9 @@ The names in the pictures are made up.
 
 The app's own docks are not changed. To go back, pick them in the same lists. The new docks also work in OBS, with the links on the **Docks** page.
 
+When Caffeinated opens, it shows the Dashboard before it loads the plugins, so these docks are empty for a moment. As soon as the
+plugin is loaded, it reloads the Dashboard once to show them.
+
 ## Jz Chat
 
 <img src="images/chat.png" width="430" alt="Jz Chat with a dark grey block for a Casterlabs message and purple, green, red and pink blocks for the messages of each platform">

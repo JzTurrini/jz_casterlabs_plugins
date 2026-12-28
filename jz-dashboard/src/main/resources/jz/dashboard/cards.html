@@ -271,5 +271,18 @@
 			}
 			return appendChild.call(this, child);
 		};
+
+		// The page only reads once what each platform allows (e.g. sending messages), so when an account
+		// connects after the page opened, open it again. The app keeps the history.
+		const platforms = () => Object.keys(Koi.features || {}).sort().join();
+		const wait = setInterval(() => {
+			if (!window.Koi) return;
+			clearInterval(wait);
+
+			const before = platforms();
+			Koi.on('koi_statics', () => {
+				if (platforms() != before) parent.location.reload();
+			});
+		}, 20);
 	})();
 </script>

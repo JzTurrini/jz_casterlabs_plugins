@@ -1,0 +1,29 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<groupId>com.jz</groupId>
+	<artifactId>jz-viewers</artifactId>
+	<version>1.0.0</version>
+
+	<properties>
+		<maven.compiler.release>11</maven.compiler.release>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<caffeinated.jar>${env.APPDATA}/casterlabs-caffeinated/app/Caffeinated.jar</caffeinated.jar>
+	</properties>
+
+	<build>
+		<finalName>${project.artifactId}-${project.version}</finalName>
+	</build>
+
+	<dependencies>
+		<!-- Compile against the installed app, so there is nothing to download. Never bundled. -->
+		<dependency>
+			<groupId>co.casterlabs.caffeinated</groupId>
+			<artifactId>app</artifactId>
+			<version>installed</version>
+			<scope>system</scope>
+			<systemPath>${caffeinated.jar}</systemPath>
+		</dependency>
+	</dependencies>
+</project>

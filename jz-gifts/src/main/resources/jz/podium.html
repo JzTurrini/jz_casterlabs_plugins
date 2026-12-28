@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+	html, body { margin: 0; overflow: hidden; background: transparent; color: #fff; }
+	#podium { width: 17em; max-width: 100%; margin: 0 auto; padding: .5em; box-sizing: border-box; visibility: hidden; }
+	#podium.show { visibility: visible; }
+	#title { text-align: center; font-weight: 700; font-size: 1.1em; margin-bottom: .4em; text-shadow: 0 0 .2em #000, 0 .05em .2em #000; }
+	#title, .name, .unit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	#title:empty { display: none; }
+	#places { display: grid; grid-template-columns: repeat(3, 1fr); gap: .25em; align-items: end; }
+	.place { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+	.place:nth-child(1) { order: 2; --step: 6.1em; --medal: #ffd23f; }
+	.place:nth-child(2) { order: 1; --step: 5.6em; --medal: #d5dbe3; }
+	.place:nth-child(3) { order: 3; --step: 5.1em; --medal: #e39a5c; }
+	.face {
+		width: 2.6em; height: 2.6em; margin-bottom: -.6em; z-index: 1; box-sizing: border-box; border: .16em solid var(--medal); border-radius: 50%; overflow: hidden;
+		display: flex; align-items: center; justify-content: center; background: rgb(var(--c) / .9); box-shadow: 0 0 .6em rgb(var(--c) / .7); font-weight: 700;
+	}
+	.place:nth-child(1) .face { width: 3.2em; height: 3.2em; }
+	/* The crown rests on the edge of the winner's picture, tilted to follow its curve. */
+	.place:nth-child(1)::before {
+		content: ""; width: 2em; height: 1.42em; margin-bottom: -.28em; z-index: 2;
+		transform-origin: bottom; transform: translateX(.68em) rotate(25deg); filter: drop-shadow(0 .08em .12em rgb(0 0 0 / .6));
+		background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2048%2034%27%3E%3Cg%20stroke%3D%27%238a5a00%27%20stroke-width%3D%272%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%2029%203%2010l11%208L24%204l10%2014%2011-8-3%2019z%27%20fill%3D%27%23ffd23f%27%2F%3E%3Cpath%20d%3D%27M6%2026h36v6H6z%27%20fill%3D%27%23ffb800%27%2F%3E%3Ccircle%20cx%3D%273.5%27%20cy%3D%279%27%20r%3D%272.5%27%20fill%3D%27%23fff1b0%27%2F%3E%3Ccircle%20cx%3D%2724%27%20cy%3D%274%27%20r%3D%273%27%20fill%3D%27%23fff1b0%27%2F%3E%3Ccircle%20cx%3D%2744.5%27%20cy%3D%279%27%20r%3D%272.5%27%20fill%3D%27%23fff1b0%27%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%2724%27%20cy%3D%2722%27%20r%3D%272.6%27%20fill%3D%27%23ff50af%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+	}
+	.face img { width: 100%; height: 100%; object-fit: cover; }
+	.step {
+		width: 100%; min-height: var(--step); box-sizing: border-box; padding: .7em .2em .3em; line-height: 1.2; text-align: center; border-radius: .55em .55em 0 0;
+		background: linear-gradient(rgb(var(--c) / .28), rgb(var(--c) / .08)), rgb(8 8 11 / .8); border-top: .2em solid rgb(var(--c));
+	}
+	.name { font-size: .68em; font-weight: 700; color: var(--light); }
+	.total { font-size: .85em; }
+	.unit { font-size: .65em; opacity: .85; }
+	.rank { font-size: 1em; font-weight: 700; color: var(--medal); }
+	.empty { visibility: hidden; }
+</style>
+</head>
+<body>
+<div id="podium"><div id="title"></div><div id="places"></div></div>
+<script src="common.js"></script>
+<script>
+const NAMES = ["Maria Clara", "dancing_22", "AVeryLongNameThatNeverEnds_123", "Leo", "Night Owl"];
+const CURRENCY = { TIKTOK: "TIKTOK_COINS", TWITCH: "TWITCH_BITS", KICK: "KICK_KICKS" };
+const $ = (id) => document.getElementById(id);
+let top3 = [];
+let example; // While testing: made-up gifters.
+let exampleEnd;
+
+function keepExample() {
+	clearTimeout(exampleEnd);
+	exampleEnd = setTimeout(endExample, 30000);
+}
+
+function endExample() {
+	example = null;
+	draw();
+}
+
+// Each test sends a made-up gift from someone who is not first.
+function test() {
+	if (example) {
+		const others = exampleTop().slice(1);
+		const lucky = others[Math.floor(Math.random() * others.length)];
+		if (lucky) example.find((g) => g.name === lucky.name).total += Math.ceil(Math.random() * 1500);
+	} else {
+		example = NAMES.map((name) => ({ name, total: Math.ceil(Math.random() * 900) }));
+	}
+	keepExample();
+	draw();
+}
+
+function onMessage(event) {
+	if (!event.donations?.length) return;
+	if (isTest(event)) test();
+	else if (example && isSelected(event.streamer.platform)) endExample();
+}
+
+function exampleTop() {
+	const selected = Object.keys(CURRENCY).filter(isSelected);
+	return example
+		.map((g, i) => ({ ...g, platform: selected[i % selected.length] }))
+		.filter((g) => g.platform)
+		.map((g) => ({ ...g, currency: CURRENCY[g.platform] }))
+		.sort((a, b) => b.total - a.total);
+}
+
+function element(className, text) {
+	const e = document.createElement("div");
+	e.className = className;
+	if (text !== undefined) e.textContent = text;
+	return e;
+}
+
+function place(gifter, index) {
+	const box = element(gifter ? "place" : "place empty");
+	if (!gifter) return box;
+	paint(box, gifter.platform);
+
+	const face = element("face", [...gifter.name][0]?.toUpperCase());
+	if (gifter.image) {
+		const img = new Image();
+		img.onload = () => face.replaceChildren(img);
+		img.src = gifter.image;
+	}
+
+	const step = element("step");
+	step.append(element("rank", index + 1), element("name", gifter.name), element("total", number(gifter.total, true)), element("unit", unit(gifter.currency)));
+	box.append(face, step);
+	return box;
+}
+
+function draw() {
+	const list = example ? exampleTop() : top3;
+	$("places").replaceChildren(...[0, 1, 2].map((i) => place(list[i], i)));
+	$("podium").classList.toggle("show", list.length > 0);
+}
+
+function style() {
+	setFont(Widget.getSetting("style.font"));
+	document.body.style.fontSize = `${Widget.getSetting("style.font_size") || 13}px`;
+	document.body.style.color = Widget.getSetting("style.text_color") || "#ffffff";
+	$("title").textContent = Widget.getSetting("style.title") || "";
+	if (example) keepExample();
+	draw(); // The currency names or platforms may have changed.
+}
+
+whenReady(() => {
+	Widget.on("update", style);
+	style();
+	Koi.on("rich_message", onMessage);
+	Widget.on("podium", (list) => { clearInterval(asking); top3 = list; draw(); });
+	// The app ignores this page until it has registered it, so ask until it answers.
+	const asking = setInterval(() => Widget.emit("get-podium"), 300);
+});
+</script>
+</body>
+</html>

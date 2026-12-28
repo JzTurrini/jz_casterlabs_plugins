@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+	html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+	#stage { height: 100%; box-sizing: border-box; padding: .5em; display: flex; flex-direction: column; justify-content: center; }
+	/* The card of the Jz Platform Colours chat theme, in the colour of the amount. */
+	.card {
+		position: relative; flex: none; box-sizing: border-box; min-height: 3.8em; padding: .55em .7em .6em 3.8em;
+		display: flex; flex-direction: column; justify-content: center;
+		border: 1px solid rgb(var(--c) / .55); border-radius: .55em; line-height: 1.35;
+		background: linear-gradient(90deg, rgb(var(--c) / .5), rgb(var(--c) / .2) 60%, rgb(var(--c) / .3)), rgb(8 8 11 / .8);
+		opacity: 0; transform: translateY(1em) scale(.95); transition: opacity .35s, transform .35s cubic-bezier(.3, 1.6, .6, 1);
+	}
+	.card.show { opacity: 1; transform: none; }
+	.card::before { content: ""; position: absolute; top: .3em; bottom: .3em; left: .3em; width: .25em; border-radius: 1em; background: rgb(var(--c)); }
+	.avatar {
+		position: absolute; top: .7em; left: .9em; width: 2.4em; height: 2.4em; border-radius: 50%; overflow: hidden;
+		line-height: 2.4em; text-align: center; font-weight: 700; color: #fff;
+		background: linear-gradient(rgb(0 0 0 / .25), rgb(0 0 0 / .55)), rgb(var(--c));
+	}
+	.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+	.top { display: flex; align-items: center; gap: .6em; font-weight: 700; }
+	.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.amount { flex: none; padding: .05em .6em; border-radius: 1em; background: rgb(var(--c)); color: var(--on); }
+	.message { overflow-wrap: anywhere; }
+	.message img { height: 1.4em; vertical-align: middle; }
+	.sticker { height: 4em; max-width: 100%; margin-top: .3em; object-fit: contain; align-self: flex-start; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="common.js"></script>
+<script>
+const TYPES = ["YOUTUBE_SUPER_CHAT", "YOUTUBE_SUPER_STICKER"];
+const FADE = 400;
+
+// [background, text], from the lowest amount to the highest.
+const TIERS = [
+	["30 136 229", "#fff"], ["0 229 255", "#000"], ["29 233 182", "#000"], ["255 202 40", "#000"],
+	["245 124 0", "#fff"], ["233 30 99", "#fff"], ["230 33 23", "#fff"],
+];
+// shortcut: the app does not send YouTube's colour and YouTube does not document these limits, so they are approximate; use the real one if the app ever sends it.
+const LIMITS = { BRL: [5, 10, 25, 50, 100, 250], USD: [2, 5, 10, 20, 50, 100] };
+for (const similar of ["EUR", "GBP", "CAD", "AUD"]) LIMITS[similar] = LIMITS.USD;
+
+function tier(amount, currency) {
+	const limits = LIMITS[currency];
+	return limits ? TIERS[limits.filter((limit) => amount >= limit).length] : ["255 40 40", "#fff"];
+}
+
+let queue = []; // { id, user, element }
+let current = null;
+let timer;
+
+function element(tag, className, text) {
+	const e = document.createElement(tag);
+	e.className = className;
+	if (text) e.textContent = text;
+	return e;
+}
+
+function picture(src) {
+	const img = new Image();
+	img.alt = "";
+	img.onerror = () => img.remove();
+	img.src = src;
+	return img;
+}
+
+function message(event) {
+	if (!event.fragments?.length) return [event.raw || ""];
+	return event.fragments.map((f) => {
+		const src = f.type === "EMOTE" && new DOMParser().parseFromString(f.html || "", "text/html").querySelector("img")?.src;
+		return src ? picture(src) : f.raw || f.text || "";
+	});
+}
+
+function card(event, donations) {
+	const { currency } = donations[0];
+	const amount = donations.reduce((sum, d) => sum + d.amount * d.count, 0);
+	const [colour, on] = tier(amount, currency);
+	const box = element("div", "card");
+	box.style.setProperty("--c", colour);
+	box.style.setProperty("--on", on);
+
+	const name = event.sender.displayname;
+	const avatar = element("div", "avatar", [...(name || "?")][0].toUpperCase());
+	if (event.sender.image_link) avatar.append(picture(event.sender.image_link));
+
+	const top = element("div", "top");
+	top.append(element("div", "name", name), element("div", "amount", money(amount, currency)));
+
+	const text = element("div", "message");
+	text.append(...message(event));
+	box.append(avatar, top);
+	if (text.textContent.trim() || text.firstElementChild) box.append(text);
+
+	for (const d of donations) {
+		const image = d.type === "YOUTUBE_SUPER_STICKER" && (d.animated_image || d.image);
+		if (!image) continue;
+		const sticker = picture(image);
+		sticker.className = "sticker";
+		box.append(sticker);
+	}
+	return box;
+}
+
+function add(event) {
+	const donations = (event.donations || []).filter((d) => TYPES.includes(d.type));
+	if (!donations.length) return;
+	queue.push({ id: event.meta_id || event.id, user: event.sender.UPID, element: card(event, donations) });
+	if (!current) next();
+}
+
+// Long messages shrink until they fit the widget.
+function fit() {
+	let size = Widget.getSetting("style.font_size") ?? 28;
+	do document.body.style.fontSize = `${size}px`;
+	while (current?.element.offsetHeight > $stage.clientHeight && --size > 9);
+}
+
+function next() {
+	current = queue.shift() || null;
+	$stage.replaceChildren(...(current ? [current.element] : []));
+	if (!current) return;
+
+	fit();
+	current.element.offsetWidth; // Makes the browser animate from the hidden state.
+	current.element.classList.add("show");
+	timer = setTimeout(hide, Math.max(1, Number(Widget.getSetting("style.duration")) || 10) * 1000);
+}
+
+function hide() {
+	clearTimeout(timer);
+	current.element.classList.remove("show");
+	timer = setTimeout(next, FADE);
+}
+
+function remove(unwanted) {
+	queue = queue.filter((c) => !unwanted(c));
+	if (current && unwanted(current)) hide();
+}
+
+const STICKER = "https://lh3.googleusercontent.com/G2OgWJkuvSullUPp2i09zG_WR0IpQu-6Ti4pFXn_FJ1OkR6zU5GdiP9cBavimQopETyojInsRCe8uefjJBqn";
+const SAMPLES = [
+	["Maria Clara", 20, "BRL", "Did you see that game yesterday?"],
+	["dancing_22", 2, "BRL", "Hi!"],
+	["AVeryLongNameThatNeverEnds_123", 100, "BRL", "A longer message, to show how a Super Chat with a lot to say looks when it needs more than one line on your screen."],
+	["Leo", 5, "USD", ""],
+	["Night Owl", 50, "BRL", "", STICKER],
+	["Ana", 500, "BRL", "Congratulations on the live!"],
+	["Bia", 10, "BRL", "Good evening!"],
+	["Caio", 30, "BRL", "Keep it up!"],
+];
+let tests = 0;
+function test() {
+	const [displayname, amount, currency, raw, image] = SAMPLES[tests % SAMPLES.length];
+	add({
+		id: `test ${tests++}`, raw, sender: { displayname },
+		donations: [{ type: TYPES[image ? 1 : 0], amount, currency, count: 1, image }],
+	});
+}
+
+function style() {
+	setFont(Widget.getSetting("style.font"));
+	document.body.style.color = Widget.getSetting("style.text_color") ?? "#ffffff";
+	fit();
+}
+
+const $stage = document.getElementById("stage");
+
+whenReady(() => {
+	Widget.on("update", style);
+	style();
+	document.fonts.onloadingdone = fit;
+
+	Koi.on("rich_message", (event) => {
+		if (!isTest(event)) add(event);
+		else if (event.donations?.length) test();
+	});
+	// Removed by a moderator.
+	Koi.on("meta", (event) => event.is_visible === false && remove((c) => c.id === event.meta_id));
+	Koi.on("clearchat", (event) => event.user_upid && remove((c) => c.user === event.user_upid));
+});
+</script>
+</body>
+</html>

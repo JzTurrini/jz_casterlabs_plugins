@@ -1,0 +1,228 @@
+<style>
+	.jz-avatar,
+	.jz-time {
+		display: none;
+	}
+
+	/* --c: box colour (R G B), --n: name colour for "Match Platform's Theme". */
+	.jz li { --c: 139 124 255; --n: #c3baff; }
+	.jz li[event-platform='TWITCH'] { --c: 145 70 255; --n: #c39bff; }
+	.jz li[event-platform='KICK'] { --c: 83 252 24; --n: #93ff6b; }
+	.jz li[event-platform='YOUTUBE'] { --c: 255 40 40; --n: #ff8a8a; }
+	.jz li[event-platform='TIKTOK'] { --c: 255 80 175; --n: #ff9bd5; }
+	.jz li[event-platform='LOCO'] { --c: 255 138 40; --n: #ffb67a; }
+	.jz li[event-platform='RUMBLE'] { --c: 133 199 66; --n: #b9e283; }
+	.jz li[event-platform='X'] { --c: 225 228 232; --n: #f3f4f6; }
+	.jz li[event-platform='TROVO'] { --c: 25 214 155; --n: #7cf0cd; }
+	.jz li[event-platform='CAFFEINE'] { --c: 50 90 255; --n: #9db3ff; }
+	.jz li[event-platform='DLIVE'] { --c: 255 211 0; --n: #ffe66b; }
+
+	/* On #slot and not on li: the app removes #slot when a message disappears. */
+	.jz #slot {
+		position: relative;
+		box-sizing: border-box;
+		/* Fits two lines, so every box starts at the same height. */
+		min-height: 3.8em;
+		align-content: center;
+		margin: 0.2em 0;
+		padding: 0.35em 0.7em 0.4em 3.3em;
+		border: 1px solid rgb(var(--c) / 0.3);
+		border-radius: 0.55em;
+		line-height: 1.35;
+		overflow-wrap: anywhere;
+		background: linear-gradient(90deg, rgb(var(--c) / 0.3), rgb(var(--c) / 0.07) 38%, transparent 60%), rgb(8 8 11 / 0.8);
+		--platform-color: var(--n) !important;
+	}
+
+	/* Subscribers and events (follow, gift, sub, raid...) also glow from the other side. */
+	.jz li.jz-glow #slot {
+		background: linear-gradient(270deg, rgb(var(--c) / 0.42), transparent 42%), linear-gradient(90deg, rgb(var(--c) / 0.3), rgb(var(--c) / 0.07) 38%, transparent 60%),
+			rgb(8 8 11 / 0.8);
+	}
+
+	/* The app brings back expired messages without their content when a setting changes. */
+	.jz #slot:empty,
+	.jz li.jz-blank #slot {
+		display: none;
+	}
+
+	.jz #slot::before {
+		content: '';
+		position: absolute;
+		top: 0.3em;
+		bottom: 0.3em;
+		left: 0.3em;
+		width: 0.2em;
+		border-radius: 1em;
+		background: rgb(var(--c));
+	}
+
+	.jz .jz-avatar {
+		display: block;
+		position: absolute;
+		top: 0.8em;
+		left: 0.8em;
+		width: 2em;
+		height: 2em;
+		border-radius: 50%;
+		overflow: hidden;
+		line-height: 2em;
+		text-align: center;
+		font-weight: 700;
+		letter-spacing: 0;
+		color: #fff;
+		background: linear-gradient(rgb(0 0 0 / 0.25), rgb(0 0 0 / 0.55)), rgb(var(--c));
+	}
+
+	.jz .jz-avatar img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.jz .jz-time {
+		display: block;
+		float: right;
+		margin-left: 0.8em;
+		font-size: 0.68em;
+		line-height: 1.9;
+		font-weight: 500;
+		letter-spacing: 0;
+		opacity: 0.55;
+	}
+
+	.jz #slot .user-platform-icon {
+		position: absolute;
+		top: 1.9em;
+		left: 2em;
+		width: 1em;
+		height: 1em;
+		margin: 0;
+		filter: drop-shadow(0 0 0.1em #000) drop-shadow(0 0 0.1em #000);
+	}
+
+	/* Chat messages: the name on the first line, the text below it. */
+	.jz li[event-type^='RICH_MESSAGE'] #slot > .inline-block,
+	.jz li[event-type^='RICH_MESSAGE'] #slot > .inline-block > span:last-child {
+		display: block;
+	}
+
+	.jz li[event-type^='RICH_MESSAGE'] #slot > .inline-block > b + span {
+		display: none;
+	}
+
+	/* Text Align: Right */
+	.jz .text-right #slot {
+		padding: 0.35em 3.3em 0.4em 0.7em;
+	}
+
+	.jz .text-right #slot::before {
+		left: auto;
+		right: 0.3em;
+	}
+
+	.jz .text-right .jz-avatar {
+		left: auto;
+		right: 0.8em;
+	}
+
+	.jz .text-right #slot .user-platform-icon {
+		left: auto;
+		right: 0.6em;
+	}
+
+	.jz .text-right .jz-time {
+		float: left;
+		margin: 0 0.8em 0 0;
+	}
+</style>
+<script type="module">
+	const SHOWN = ['CHANNEL_POINTS', 'SUBSCRIPTION', 'RICH_MESSAGE', 'FOLLOW', 'RAID'];
+	const UTC_OFFSET = __UTC_OFFSET__; // Minutes, filled in by the plugin.
+	const live = [];
+	const used = new WeakSet();
+
+	const userOf = (e) => e.sender || e.follower || e.subscriber || e.host;
+
+	// The page does not say which event made a message, so match by platform, type and name.
+	function findEvent(li) {
+		const matches = (e) =>
+			!used.has(e) &&
+			e.streamer.platform == li.getAttribute('event-platform') &&
+			li.getAttribute('event-type').startsWith(e.event_type) &&
+			li.textContent.includes(userOf(e)?.displayname ?? '');
+
+		const event = live.find(matches) || [...(Koi.eventHistory || [])].reverse().find(matches);
+		if (event) {
+			used.add(event);
+			if (live.includes(event)) live.splice(live.indexOf(event), 1);
+		}
+		return event;
+	}
+
+	// Nothing but spaces and invisible characters.
+	const isBlank = (e) =>
+		e.event_type == 'RICH_MESSAGE' &&
+		!/[^\s\p{Cc}\p{Cf}\u{E0000}]/u.test(e.raw || '') &&
+		!e.html?.includes('<img') &&
+		!e.donations?.length &&
+		!e.attachments?.length;
+
+	function decorate(li) {
+		li.setAttribute('data-jz', '');
+
+		const event = findEvent(li);
+		const slot = li.querySelector('#slot');
+		if (!event || !slot) return;
+
+		const user = userOf(event);
+		li.classList.toggle('jz-blank', isBlank(event));
+		li.classList.toggle('jz-glow', li.getAttribute('event-type') != 'RICH_MESSAGE__REGULAR' || !!user?.roles?.includes('SUBSCRIBER'));
+
+		const avatar = document.createElement('span');
+		avatar.className = 'jz-avatar';
+		avatar.textContent = (Array.from(user?.displayname || '?')[0]).toUpperCase();
+		if (user?.image_link) {
+			const img = document.createElement('img');
+			img.alt = '';
+			img.onerror = () => img.remove(); // Leaves the letter.
+			img.src = user.image_link;
+			avatar.append(img);
+		}
+
+		const time = document.createElement('span');
+		time.className = 'jz-time';
+		// The browser inside the app and OBS can have outdated time zone rules, so use the offset of the computer.
+		time.textContent = new Date(Date.parse(event.timestamp) + UTC_OFFSET * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+
+		slot.prepend(avatar, time);
+	}
+
+	function decorateNew() {
+		if (!window.Koi) return;
+		// Newest first, to pair the history from its end (the page only keeps the last ones).
+		[...document.querySelectorAll('#chatbox > li:not([data-jz])')].reverse().forEach(decorate);
+	}
+
+	new MutationObserver(decorateNew).observe(document.body, { childList: true, subtree: true });
+
+	// Some versions of the app add these globals a moment after the page starts.
+	const wait = setInterval(() => {
+		if (!window.Koi || !window.Widget) return;
+		clearInterval(wait);
+
+		Koi.on('*', (_, event) => {
+			if (!SHOWN.includes(event?.event_type)) return;
+			live.push(event);
+			if (live.length > 100) live.shift();
+		});
+
+		Widget.on('update', () => {
+			document.documentElement.classList.toggle('jz', Widget.getSetting('message_style.jz_theme') == 'Jz Platform Colours');
+		});
+
+		decorateNew();
+	}, 10);
+</script>

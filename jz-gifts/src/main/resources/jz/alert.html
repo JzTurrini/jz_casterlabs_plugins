@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+	html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+	#alert {
+		height: 100%; box-sizing: border-box; padding: 1rem;
+		display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4em;
+		text-align: center; font-weight: 700; line-height: 1.25;
+		opacity: 0; transform: scale(.7); transition: opacity .35s, transform .35s cubic-bezier(.3, 1.6, .6, 1);
+	}
+	#alert.show { opacity: 1; transform: none; }
+	#picture { height: var(--image); max-height: 65vh; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 0 .5em rgb(var(--c) / .8)); }
+	#picture img { height: 100%; max-width: 90vw; object-fit: contain; }
+	#picture span { font-size: calc(var(--image) * .7); line-height: 1; }
+	#text {
+		max-width: 100%; box-sizing: border-box; padding: 0 .5em; line-height: 1.45; overflow-wrap: anywhere;
+		display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+		 text-shadow: 0 0 .15em #000, 0 .05em .2em #000, 0 0 .5em rgb(0 0 0 / .7);
+	}
+	.name { color: var(--light); }
+</style>
+</head>
+<body>
+<div id="alert"><div id="picture"></div><div id="text"></div></div>
+<script src="common.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const FADE = 400;
+const queue = [];
+let current = null;
+let timer;
+
+const SAMPLES = {
+	TIKTOK: { gift: "Rose", count: 5, amount: 5, currency: "TIKTOK_COINS", image: "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp" },
+	TWITCH: { gift: "Cheer", count: 1, amount: 500, currency: "TWITCH_BITS", image: "https://static-cdn.jtvnw.net/bits/dark/animated/purple/4" },
+	KICK: { gift: "", count: 1, amount: 100, currency: "KICK_KICKS" },
+};
+const OTHER_SAMPLE = { gift: "", count: 1, amount: 5, currency: "USD" };
+const NAMES = ["Maria Clara", "dancing_22", "AVeryLongNameThatNeverEnds_123", "Leo", "Night Owl"];
+let tests = 0;
+
+// Takes turns between the selected platforms.
+function test() {
+	const selected = setting("platform.platforms", []);
+	if (!selected.length) return;
+	const platform = selected[tests % selected.length];
+	add({ ...(SAMPLES[platform] || OTHER_SAMPLE), platform, name: NAMES[tests % NAMES.length], user: `test ${tests++}` });
+}
+
+const setting = (key, fallback) => Widget.getSetting(key) ?? fallback;
+const seconds = () => Math.max(1, Number(setting("style.duration", 5)) || 5) * 1000;
+
+function describe(g) {
+	if (g.currency === "TWITCH_BITS" && g.amount) return money(g.amount, g.currency);
+	if (!g.gift) return money(g.amount, g.currency);
+	return g.count > 1 ? `${g.gift} x${g.count}` : g.gift;
+}
+
+const LONGEST_NAME = 22;
+function short(name) {
+	const letters = [...name];
+	return letters.length > LONGEST_NAME ? letters.slice(0, LONGEST_NAME - 1).join("").trim() + "…" : name;
+}
+
+function write(g) {
+	const values = { gift: describe(g), amount: money(g.amount, g.currency) };
+	const name = document.createElement("span");
+	name.className = "name";
+	name.textContent = short(g.name);
+	const [before, ...after] = setting("text.message", "")
+		.split("{name}")
+		.map((part) => part.replace(/\{(gift|amount)\}/g, (_, key) => values[key]));
+	$("text").replaceChildren(before, ...after.flatMap((part) => [name.cloneNode(true), part]));
+}
+
+function noPicture() {
+	const present = document.createElement("span");
+	present.textContent = "🎁";
+	$("picture").replaceChildren(present);
+}
+
+function next() {
+	current = queue.shift() || null;
+	if (!current) return;
+
+	paint($("alert"), current.platform);
+	write(current);
+	if (current.image) {
+		const img = new Image();
+		img.onerror = noPicture;
+		img.src = current.image;
+		$("picture").replaceChildren(img);
+	} else noPicture();
+
+	const sound = setting("audio.file");
+	if (sound) {
+		const audio = new Audio(sound);
+		audio.volume = Number(setting("audio.volume", .5));
+		audio.play().catch(console.warn);
+	}
+
+	$("alert").classList.add("show");
+	timer = setTimeout(hide, seconds());
+}
+
+function hide() {
+	timer = null;
+	$("alert").classList.remove("show");
+	setTimeout(next, FADE);
+}
+
+// Repeats of a gift add up in one alert, so a TikTok combo does not hold the queue for minutes.
+function add(g) {
+	const same = (other) => other && other.user === g.user && other.gift === g.gift && other.currency === g.currency;
+	const showing = same(current) && timer && !queue.length;
+	const target = showing ? current : queue.find(same);
+
+	if (target) {
+		target.count += g.count;
+		target.amount += g.amount;
+		if (showing) {
+			write(current);
+			clearTimeout(timer);
+			timer = setTimeout(hide, seconds());
+		}
+		return;
+	}
+
+	queue.push(g);
+	if (!current) next();
+}
+
+function onMessage(event) {
+	if (!event.donations?.length) return;
+	if (isTest(event)) return test();
+	const platform = event.streamer.platform;
+	if (platform !== "CUSTOM_INTEGRATION" && !isSelected(platform)) return;
+
+	for (const d of event.donations) {
+		const amount = d.amount * d.count;
+		if (amount < Number(setting("filter.minimum", 0))) continue;
+		add({
+			user: event.sender.UPID, name: event.sender.displayname, platform,
+			gift: d.name, image: d.animated_image || d.image, count: d.count, amount, currency: d.currency,
+		});
+	}
+}
+
+function style() {
+	setFont(setting("style.font"));
+	document.body.style.fontSize = `${setting("style.font_size", 40)}px`;
+	document.body.style.color = setting("style.text_color", "#ffffff");
+	document.body.style.setProperty("--image", `${setting("style.image_size", 220)}px`);
+	if (current) write(current);
+}
+
+whenReady(() => {
+	Widget.on("update", style);
+	style();
+	Koi.on("rich_message", onMessage);
+});
+</script>
+</body>
+</html>

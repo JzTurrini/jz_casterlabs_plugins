@@ -234,9 +234,6 @@
 			}
 			li.prepend(avatar);
 
-			// Redeemed points are already in the Activity Feed, and they crowd the chat.
-			if (event.event_type == 'CHANNEL_POINTS' && location.pathname.includes('/popout/chat')) li.style.display = 'none';
-
 			for (const donation of event.donations || []) li.querySelector('.message-content').append(gift(donation, event.html));
 
 			// The browser inside the app can have outdated time zone rules, so use the offset of the computer.
@@ -271,6 +268,9 @@
 				} catch (e) {
 					console.error('[Jz Dashboard]', e); // Shown without the theme.
 				}
+				// Redeemed points are already in the Activity Feed, and they crowd the chat.
+				// The window of a user still lists them.
+				if (!inWindow && event?.event_type == 'CHANNEL_POINTS' && location.pathname.includes('/popout/chat')) child.style.display = 'none';
 				if (event && !inWindow && shown.push(event) > MAX_EVENTS) shown.shift();
 			}
 			return appendChild.call(this, child);

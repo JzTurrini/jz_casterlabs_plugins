@@ -125,7 +125,7 @@
 		const NAMES = { TWITCH: 'Twitch', KICK: 'Kick', YOUTUBE: 'YouTube', TIKTOK: 'TikTok', X: 'X', RUMBLE: 'Rumble', LOCO: 'Loco', TROVO: 'Trovo', DLIVE: 'DLive' };
 		const NOT_PLATFORMS = ['CASTERLABS_SYSTEM', 'CUSTOM_INTEGRATION', 'FOURTHWALL'];
 		// Their names are left out of the list; the numbers are the platform's own.
-		const BOTS = new Set(['botrix', 'botrixoficial', 'fossabot', 'jzbotturrini', 'kicklet', 'moobot', 'nightbot', 'sery_bot', 'soundalerts', 'streamelements', 'streamlabs', 'wizebot']);
+		const BOTS = new Set(['botrix', 'botrixoficial', 'fossabot', 'kicklet', 'moobot', 'nightbot', 'sery_bot', 'soundalerts', 'streamelements', 'streamlabs', 'wizebot']);
 		const isBot = (user) => BOTS.has(String(user.username || user.displayname).replace(/^@/, '').toLowerCase());
 		let box;
 		let drawn;

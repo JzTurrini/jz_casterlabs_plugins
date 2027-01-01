@@ -11,13 +11,34 @@
 		font-size: 0.85em; /* Same as the cards of the chat. */
 	}
 
+	/* Every platform at a glance, which stays on top of the names. */
 	#jz-viewers .total {
+		position: sticky;
+		top: 0;
+		z-index: 1;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: flex-end;
+		gap: 0.3em 0.8em;
+		padding: 0.3em 0.6em;
+		font-weight: 700;
+		color: #f4f4f5;
+		background: #0c0c10;
+		border-radius: 0.55em;
+	}
+
+	#jz-viewers .total span {
+		display: flex;
+		align-items: center;
 		gap: 0.3em;
-		padding: 0 0.6em;
-		font-weight: 600;
+		color: var(--n);
+		font-variant-numeric: tabular-nums;
+	}
+
+	#jz-viewers .total .all {
+		margin-right: auto;
+		color: inherit;
 	}
 
 	#jz-viewers .total icon {
@@ -103,6 +124,9 @@
 	(() => {
 		const NAMES = { TWITCH: 'Twitch', KICK: 'Kick', YOUTUBE: 'YouTube', TIKTOK: 'TikTok', X: 'X', RUMBLE: 'Rumble', LOCO: 'Loco', TROVO: 'Trovo', DLIVE: 'DLive' };
 		const NOT_PLATFORMS = ['CASTERLABS_SYSTEM', 'CUSTOM_INTEGRATION', 'FOURTHWALL'];
+		// Their names are left out of the list; the numbers are the platform's own.
+		const BOTS = new Set(['botrix', 'botrixoficial', 'fossabot', 'kicklet', 'moobot', 'nightbot', 'sery_bot', 'soundalerts', 'streamelements', 'streamlabs', 'wizebot']);
+		const isBot = (user) => BOTS.has(String(user.username || user.displayname).replace(/^@/, '').toLowerCase());
 		let box;
 		let drawn;
 
@@ -121,7 +145,8 @@
 
 		function viewer(user) {
 			const avatar = make('span', 'jz-avatar', Array.from(user.displayname || '?')[0].toUpperCase());
-			if (user.image_link) {
+			// A "data:" picture is the app's blank one, the letter says more.
+			if (user.image_link && !user.image_link.startsWith('data:')) {
 				const img = document.createElement('img');
 				img.alt = '';
 				img.loading = 'lazy';
@@ -143,29 +168,51 @@
 			return [...new Set([...Object.keys(Koi.userStates || {}), ...Object.keys(viewers), ...Object.keys(count)])]
 				.filter((p) => !NOT_PLATFORMS.includes(p))
 				.sort((a, b) => place(a) - place(b))
-				.map((platform) => ({
-					platform,
-					count: count[platform],
-					viewers: [...(viewers[platform] || [])].sort((a, b) => a.displayname.localeCompare(b.displayname))
-				}));
+				.map((platform) => {
+					const all = viewers[platform] || [];
+					const people = all.filter((user) => !isBot(user)).sort((a, b) => a.displayname.localeCompare(b.displayname));
+					// Casterlabs cannot count YouTube's viewers, and says 0.
+					const unknown = !(count[platform] >= 0) || (platform == 'YOUTUBE' && !count[platform]);
+					return { platform, count: unknown ? null : count[platform], viewers: people, bots: all.length - people.length };
+				});
 		}
+
+		const text = (count) => (count === null ? '–' : count.toLocaleString());
 
 		function draw() {
 			if (!box) return;
 			const platforms = state();
 
 			// The app announces every change of anything, so only draw when the viewers changed.
-			const key = JSON.stringify(platforms.map((p) => [p.platform, p.count, p.viewers.map((v) => [v.displayname, v.image_link])]));
+			const key = JSON.stringify(platforms.map((p) => [p.platform, p.count, p.bots, p.viewers.map((v) => [v.displayname, v.image_link])]));
 			if (key == drawn) return;
 			drawn = key;
 
-			const total = platforms.reduce((sum, p) => sum + Math.max(0, p.count || 0), 0);
+			const total = platforms.reduce((sum, p) => sum + (p.count || 0), 0);
+			const chip = (className, name, value, title) => {
+				const element = make('span', className, icon(name), value);
+				element.title = title;
+				return element;
+			};
+			const summary = make(
+				'div',
+				'total',
+				chip('all', 'icon/eye', total.toLocaleString(), 'Total'),
+				...platforms.map(({ platform, count }) => {
+					const element = chip('', `service/${platform.toLowerCase()}`, text(count), NAMES[platform] || platform);
+					element.dataset.jz = platform;
+					return element;
+				})
+			);
+
 			box.replaceChildren(
-				make('div', 'total', icon('icon/eye'), total.toLocaleString()),
-				...platforms.map(({ platform, count, viewers }) => {
-					const header = make('header', '', icon(`service/${platform.toLowerCase()}`), NAMES[platform] || platform, make('span', 'count', count >= 0 ? count.toLocaleString() : '–'));
-					const list = viewers.length ? make('ul', '', ...viewers.map(viewer)) : make('div', 'empty', 'No names received');
+				summary,
+				...platforms.map(({ platform, count, viewers, bots }) => {
+					const header = make('header', '', icon(`service/${platform.toLowerCase()}`), NAMES[platform] || platform, make('span', 'count', text(count)));
+					const missing = platform == 'YOUTUBE' && count === null ? 'Viewer count not available' : 'No names received';
+					const list = viewers.length ? make('ul', '', ...viewers.map(viewer)) : make('div', 'empty', missing);
 					const block = make('section', 'platform', header, list);
+					if (bots) block.append(make('div', 'empty', `+ ${bots} ${bots == 1 ? 'bot' : 'bots'} hidden`));
 					block.dataset.jz = platform;
 					return block;
 				})

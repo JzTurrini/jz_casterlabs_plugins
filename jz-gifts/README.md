@@ -22,7 +22,8 @@ The winner is in the middle, with the crown, and second and third place are on t
 picture (or the first letter of the name), the name, the total and the currency, in the colour of the platform.
 
 - A gift counts as its price times the quantity.
-- Each platform's gifts are cleared when Caffeinated reports that a new live started there. If a platform does not report it, use **Reset Podium**, which clears everything.
+- Gifts count from the moment Caffeinated opens, even before the widget exists, and survive a restart of the app.
+- Each platform's gifts are cleared when Caffeinated reports that a new live started there. If a platform does not report it, use **Reset Podium**, which clears the platforms selected in that podium.
 - The podium is hidden until the first gift. Use the test button to see and position it.
 - One TikTok coin, Bit and Kick rank as equals. Real money (such as Super Chats) is not counted.
 
@@ -30,7 +31,7 @@ picture (or the first letter of the name), the name, the total and the currency,
 | --- | --- |
 | Style | Title, font, size and text colour |
 | Currency Names | What to call TikTok `coins`, Twitch `Bits` and Kick `Kicks` |
-| Platform | Which platforms count. Starts with TikTok only |
+| Platform | Which platforms count. Starts with TikTok, Twitch and Kick |
 
 ## Gift Alert
 

@@ -23,7 +23,7 @@ picture (or the first letter of the name), the name, the total and the currency,
 
 - A gift counts as its price times the quantity.
 - Gifts count from the moment Caffeinated opens, even before the widget exists, and survive a restart of the app.
-- Each platform's gifts are cleared when Caffeinated reports that a new live started there. If a platform does not report it, use **Reset Podium**, which clears everything.
+- Each platform's gifts are cleared when Caffeinated reports that a new live started there. If a platform does not report it, use **Reset Podium**, which clears the platforms selected in that podium.
 - The podium is hidden until the first gift. Use the test button to see and position it.
 - One TikTok coin, Bit and Kick rank as equals. Real money (such as Super Chats) is not counted.
 

@@ -131,9 +131,16 @@ public class GiftTally implements KoiEventListener {
         this.changed();
     }
 
-    void reset() {
+    /** Only the platforms of the podium that asked, so the others keep their totals. */
+    void reset(Set<String> platforms) {
         synchronized (this) {
-            this.tally = new JsonObject();
+            JsonObject kept = new JsonObject();
+            for (Map.Entry<String, JsonElement> entry : this.tally.entrySet()) {
+                if (!platforms.contains(entry.getValue().getAsObject().getString("platform"))) {
+                    kept.put(entry.getKey(), entry.getValue());
+                }
+            }
+            this.tally = kept;
         }
         this.changed();
     }

@@ -148,7 +148,14 @@ public class JzDashboard extends CaffeinatedPlugin {
         @Override
         public void onInit() {
             if (this.settings().has("preferences")) {
-                this.save(this.settings().get("preferences"));
+                // Only written again when the Activity Feed is missing the switch it reads.
+                JsonElement saved = this.settings().get("preferences");
+                if (this.page.equals("/popout/activity-feed") && saved.isJsonObject()) {
+                    JsonObject object = saved.getAsObject();
+                    if (object.containsKey("showTimestamps") && !object.get("showTimestamps").equals(object.get("showChatTimestamps"))) {
+                        this.save(saved);
+                    }
+                }
                 return;
             }
 

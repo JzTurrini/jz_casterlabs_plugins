@@ -61,17 +61,21 @@ public class GiftPodium extends Widget {
                         .withIcon("no-symbol")
                         .withIconTitle("Reset Podium")
                         .withText("Reset Podium")
-                        .withOnClick(() -> this.tally().reset())
+                        .withOnClick(() -> this.tally().reset(this.platforms()))
                 )
         );
     }
 
     private JsonArray top() {
+        return this.tally().top(this.platforms(), 3);
+    }
+
+    private Set<String> platforms() {
         Set<String> selected = new HashSet<>();
         JsonArray platforms = this.settings().getArray("platform.platforms");
         if (platforms != null) platforms.forEach((p) -> selected.add(p.getAsString()));
 
-        return this.tally().top(selected, 3);
+        return selected;
     }
 
     @Override
@@ -86,7 +90,9 @@ public class GiftPodium extends Widget {
         instance.on("get-podium", () -> {
             try {
                 instance.emit("podium", this.top());
-            } catch (IOException ignored) {}
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
         });
     }
 

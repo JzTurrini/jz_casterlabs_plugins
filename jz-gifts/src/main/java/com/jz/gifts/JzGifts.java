@@ -21,9 +21,13 @@ import co.casterlabs.rakurai.json.element.JsonArray;
 
 @CaffeinatedPluginImplementation
 public class JzGifts extends CaffeinatedPlugin {
+    private static GiftTally tally;
 
     @Override
     public void onInit() {
+        tally = new GiftTally(GiftTally.defaultFile());
+        this.addKoiListener(tally);
+
         Caffeinated.getInstance().getPlugins()
             .registerWidgetFactory(this, GiftPodium.DETAILS, (d) -> new GiftPodium())
             .registerWidgetFactory(this, GiftAlert.DETAILS, (d) -> new GiftAlert())
@@ -32,6 +36,10 @@ public class JzGifts extends CaffeinatedPlugin {
 
     @Override
     public void onClose() {}
+
+    static GiftTally tally() {
+        return tally;
+    }
 
     @Override
     public String getName() {

@@ -34,6 +34,8 @@ plugin is loaded, it reloads the Dashboard once to show them.
 
 The gear has the same options as the app's chat, but they are saved separately: set them once in the new dock.
 
+- Channel points redemptions are shown only in the activity feed.
+
 ## Jz Activity Feed
 
 <img src="images/activity-feed.png" width="430" alt="Jz Activity Feed with a Super Chat of R$ 20,00, a TikTok Rose x5 with its picture, a Super Sticker, 500 Bits, 100 Kicks and a channel points redemption">
@@ -45,6 +47,9 @@ The gear has the same options as the app's chat, but they are saved separately: 
 - One block per platform, with its count and the names in alphabetical order.
 - Names and counts are the ones Caffeinated receives. When a platform sends no names, the block says so; without a count it shows `–`.
 - Double-click or right-click to copy the names, each with its platform.
+- The top line, always in sight, shows the total and the count of each platform.
+- Known chat bots (Nightbot, StreamElements, BotRix and the like) are left out of the names.
+- Casterlabs cannot count YouTube viewers, so its count shows as `–`.
 
 ## Compatibility
 

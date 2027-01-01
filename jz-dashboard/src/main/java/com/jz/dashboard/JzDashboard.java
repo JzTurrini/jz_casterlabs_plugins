@@ -131,9 +131,26 @@ public class JzDashboard extends CaffeinatedPlugin {
             this.page = page;
         }
 
+        /**
+         * The Activity Feed saves its time switch as "showTimestamps" but reads
+         * "showChatTimestamps", so the times disappear. Give it both.
+         */
+        private void save(JsonElement preferences) {
+            if (preferences.isJsonObject()) {
+                JsonObject object = preferences.getAsObject();
+                if (this.page.equals("/popout/activity-feed") && object.containsKey("showTimestamps")) {
+                    object.put("showChatTimestamps", object.get("showTimestamps"));
+                }
+            }
+            this.settings().set("preferences", preferences);
+        }
+
         @Override
         public void onInit() {
-            if (this.settings().has("preferences")) return;
+            if (this.settings().has("preferences")) {
+                this.save(this.settings().get("preferences"));
+                return;
+            }
 
             // What a new dock starts with. Everything can be changed in the gear of the dock.
             this.settings().set(
@@ -160,7 +177,7 @@ public class JzDashboard extends CaffeinatedPlugin {
         public void onNewInstance(WidgetInstance instance) {
             instance.on("openLink", (JsonElement url) -> Caffeinated.getInstance().openLink(url.getAsString()));
             instance.on("copyText", (JsonElement text) -> Caffeinated.getInstance().copyText(text.getAsString(), "Copied the viewer list to your clipboard"));
-            instance.on("savePreferences", (JsonElement preferences) -> this.settings().set("preferences", preferences));
+            instance.on("savePreferences", this::save);
         }
 
     }

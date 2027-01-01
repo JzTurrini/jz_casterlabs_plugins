@@ -219,7 +219,8 @@
 			const avatar = document.createElement('span');
 			avatar.className = 'jz-avatar';
 			avatar.textContent = Array.from(user?.displayname || 'C')[0].toUpperCase();
-			if (user?.image_link) {
+			// A "data:" picture is the app's blank one, the letter says more.
+			if (user?.image_link && !user.image_link.startsWith('data:')) {
 				const img = document.createElement('img');
 				img.alt = '';
 				img.onerror = () => img.remove(); // Leaves the letter.
@@ -232,6 +233,9 @@
 				avatar.append(icon);
 			}
 			li.prepend(avatar);
+
+			// Redeemed points are already in the Activity Feed, and they crowd the chat.
+			if (event.event_type == 'CHANNEL_POINTS' && location.pathname.includes('/popout/chat')) li.style.display = 'none';
 
 			for (const donation of event.donations || []) li.querySelector('.message-content').append(gift(donation, event.html));
 

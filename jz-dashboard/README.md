@@ -45,11 +45,13 @@ The gear has the same options as the app's chat, but they are saved separately: 
 <img src="images/viewers-list.png" width="430" alt="Jz Viewers List with one block for Twitch, Kick, YouTube and TikTok, each with its count and the names of the viewers">
 
 - One block per platform, with its count and the names in alphabetical order.
-- Names and counts are the ones Caffeinated receives. When a platform sends no names, the block says so; without a count it shows `–`.
+- The counts follow the same rules as [Jz Viewers](../jz-viewers): the ones Caffeinated receives, except Kick's, asked to kick.com every 30 seconds.
+  A platform that is offline, or has no count, shows `–` and is left out of the total.
+- The names are the ones Caffeinated receives. When a platform sends none, the block says so.
 - Double-click or right-click to copy the names, each with its platform.
 - The top line, always in sight, shows the total and the count of each platform.
 - Known chat bots (Nightbot, StreamElements, BotRix and the like) are left out of the names.
-- Casterlabs cannot count YouTube viewers, so its count shows as `–`.
+- Casterlabs checks YouTube only every 30 minutes, so its count can be behind.
 
 ## Compatibility
 

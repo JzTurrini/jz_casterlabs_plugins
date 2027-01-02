@@ -129,6 +129,7 @@
 		const isBot = (user) => BOTS.has(String(user.username || user.displayname).replace(/^@/, '').toLowerCase());
 		let box;
 		let drawn;
+		let kick; // Asked directly to Kick, see the plugin.
 
 		function make(tag, className, ...children) {
 			const element = document.createElement(tag);
@@ -161,7 +162,10 @@
 
 		function state() {
 			const viewers = Koi.viewers || {};
-			const count = Koi.viewerCounts || {};
+			// Counted as in Jz Viewers, so that both docks show the same numbers.
+			const count = { ...Koi.viewerCounts };
+			const states = Koi.streamStates || {};
+			if (kick !== undefined && Koi.userStates?.KICK) count.KICK = kick;
 			const order = Object.keys(NAMES);
 			const place = (p) => (order.includes(p) ? order.indexOf(p) : order.length);
 
@@ -171,9 +175,9 @@
 				.map((platform) => {
 					const all = viewers[platform] || [];
 					const people = all.filter((user) => !isBot(user)).sort((a, b) => a.displayname.localeCompare(b.displayname));
-					// Casterlabs cannot count YouTube's viewers, and says 0.
-					const unknown = !(count[platform] >= 0) || (platform == 'YOUTUBE' && !count[platform]);
-					return { platform, count: unknown ? null : count[platform], viewers: people, bots: all.length - people.length };
+					// The app keeps the last count after a live ends.
+					const online = platform in count && (states[platform]?.is_live !== false || (platform == 'KICK' && kick !== undefined));
+					return { platform, count: online ? Math.max(0, count[platform]) : null, viewers: people, bots: all.length - people.length };
 				});
 		}
 
@@ -209,8 +213,7 @@
 				summary,
 				...platforms.map(({ platform, count, viewers, bots }) => {
 					const header = make('header', '', icon(`service/${platform.toLowerCase()}`), NAMES[platform] || platform, make('span', 'count', text(count)));
-					const missing = platform == 'YOUTUBE' && count === null ? 'Viewer count not available' : 'No names received';
-					const list = viewers.length ? make('ul', '', ...viewers.map(viewer)) : make('div', 'empty', missing);
+					const list = viewers.length ? make('ul', '', ...viewers.map(viewer)) : make('div', 'empty', 'No names received');
 					const block = make('section', 'platform', header, list);
 					if (bots) block.append(make('div', 'empty', `+ ${bots} ${bots == 1 ? 'bot' : 'bots'} hidden`));
 					block.dataset.jz = platform;
@@ -224,6 +227,12 @@
 			e.stopPropagation(); // The page would copy its own list.
 			const lines = state().flatMap((p) => p.viewers.map((v) => `${v.displayname} (${NAMES[p.platform] || p.platform})`));
 			if (lines.length) Widget.emit('copyText', lines.join('\n'));
+		}
+
+		function askKick() {
+			const name = Koi.userStates?.KICK?.streamer?.username;
+			if (name) Widget.emit('kick', name.toLowerCase().replaceAll('_', '-')); // How Kick writes names in addresses.
+			setTimeout(askKick, name ? 30000 : 2000);
 		}
 
 		// The app adds these globals, and the page its list, a moment after the page starts.
@@ -241,7 +250,9 @@
 			list.parentElement.append(box);
 
 			Koi.on('koi_statics', draw); // Sent on every change.
+			Widget.on('kick', ({ count }) => { kick = count; draw(); });
 			draw();
+			askKick();
 		}, 20);
 	})();
 </script>

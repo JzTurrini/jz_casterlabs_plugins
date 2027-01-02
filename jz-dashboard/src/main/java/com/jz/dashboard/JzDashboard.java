@@ -3,7 +3,13 @@ package com.jz.dashboard;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,6 +24,7 @@ import co.casterlabs.caffeinated.pluginsdk.widgets.WidgetInstanceMode;
 import co.casterlabs.caffeinated.pluginsdk.widgets.WidgetType;
 import co.casterlabs.commons.async.AsyncTask;
 import co.casterlabs.commons.functional.tuples.Pair;
+import co.casterlabs.rakurai.json.Rson;
 import co.casterlabs.rakurai.json.element.JsonElement;
 import co.casterlabs.rakurai.json.element.JsonObject;
 
@@ -125,6 +132,8 @@ public class JzDashboard extends CaffeinatedPlugin {
 
     /** Answers the same requests of the page as the app's own docks do. */
     public static class ThemedDock extends Widget {
+        private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+
         private final String page;
 
         public ThemedDock(String page) {
@@ -185,6 +194,29 @@ public class JzDashboard extends CaffeinatedPlugin {
             instance.on("openLink", (JsonElement url) -> Caffeinated.getInstance().openLink(url.getAsString()));
             instance.on("copyText", (JsonElement text) -> Caffeinated.getInstance().copyText(text.getAsString(), "Copied the viewer list to your clipboard"));
             instance.on("savePreferences", this::save);
+            instance.on("kick", (JsonElement channel) -> askKick(instance, channel.getAsString()));
+        }
+
+        /**
+         * Casterlabs does not announce viewer counts for Kick, and browsers may not read Kick's answer from
+         * another site. The same as in Jz Viewers. No count is sent back when offline or on failure.
+         */
+        private static void askKick(WidgetInstance instance, String channel) {
+            // shortcut: undocumented Kick address, move to api.kick.com if Kick closes it (that one needs a registered app).
+            URI uri = URI.create("https://kick.com/api/v2/channels/" + URLEncoder.encode(channel, StandardCharsets.UTF_8) + "/livestream");
+            HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(15)).header("Accept", "application/json").build();
+
+            HTTP.sendAsync(request, BodyHandlers.ofString()).handle((response, error) -> {
+                JsonObject answer = new JsonObject();
+                try {
+                    answer.put("count", (Number) Rson.DEFAULT.fromJson(response.body(), JsonObject.class).getObject("data").getNumber("viewers"));
+                } catch (Exception offlineOrFailed) {}
+
+                try {
+                    instance.emit("kick", answer);
+                } catch (IOException pageClosed) {}
+                return null;
+            });
         }
 
     }
